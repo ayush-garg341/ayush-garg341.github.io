@@ -132,6 +132,16 @@ Like a good Linux programmer, I wrote my DNS config to `/etc/resolv.conf.tmp` an
 
 The fix was to drop `rename()` and open `/etc/resolv.conf` directly with `fopen("/etc/resolv.conf", "w")`, which truncates and writes straight through the bind mount into the underlying inode.
 
+Here are some pictures that shows the host system `resolve.conf` and `netns resolve.conf` state before running the client/server program and after running the client/server program. You will notice that after we run the program, the `netns resolve.conf` is populated with DNS nameserver and you are able to ping any system. But before running the client/server program, the same ping is failing because we don't have any DNS server set in  `netns resolve.conf`.
+
+![File state before running the program](before.png)
+
+![During prog run](prog_run.png)
+
+![File state after running the program](after.png)
+
+**Note**: You will not be able to ping successfully unless you run Step 4 commands. Even though you will find that netns resolve.conf is populated with DNS nameserver.
+
 ---
 
 ## Aha Moment #4: Getting Real Internet Inside the Namespace
@@ -147,7 +157,7 @@ If you try to run step 4 before step 3, the kernel rejects it with `ENETUNREACH`
 
 Even after that, pinging `192.168.50.1` worked, but pinging `8.8.8.8` still timed out. Two walls left on the host:
 * **IP Forwarding:** Linux defaults to `net.ipv4.ip_forward=0` so laptops don't act as routers.
-* **NAT (`MASQUERADE`):** Even with forwarding on, packets left my laptop with Source IP `192.168.50.2`. My home router has no idea what `192.168.50.0/24` is, so the return packets from `8.8.8.8` got dropped.
+* **NAT (`MASQUERADE`):** Even with forwarding on, packets left my laptop with Source IP `192.168.50.2`. My home router has no idea what `192.168.50.0/24` is, so the return packets from `8.8.8.8` got dropped. So MASQUERADE rewrites the source IP address of outgoing packets to match the Linux host's outbound interface IP, letting devices on a private network share one external IP address.
 
 **Note**: There are two kind of IPs now on your linux, one what router has assigned to your linux machine for the internet connectivity and the other is what we have assigned to the interface veth_server `192.168.50.1` ( our veth_client is `192.168.50.2` assigned by DHCP server)
 
